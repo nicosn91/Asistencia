@@ -313,8 +313,13 @@ function ultimoParte_() {
   const sh = hojaParte_();
   const ultima = sh.getLastRow();
   if (ultima < 2) return null;
-  const ini = Math.max(2, ultima - 200);
-  const filas = sh.getRange(ini, 1, ultima - ini + 1, 9).getDisplayValues();
+  // La columna J tiene casillas en muchas filas vacías: se busca la última fila con Fecha (columna A)
+  const colA = sh.getRange(2, 1, ultima - 1, 1).getValues();
+  let fila = 0;
+  for (let i = colA.length - 1; i >= 0; i--) { if (colA[i][0] !== '') { fila = i + 2; break; } }
+  if (!fila) return null;
+  const ini = fila;
+  const filas = sh.getRange(fila, 1, 1, 9).getDisplayValues();
   for (let i = filas.length - 1; i >= 0; i--) {
     const f = filas[i];
     if (f[0] !== '') {
