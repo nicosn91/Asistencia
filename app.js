@@ -44,7 +44,7 @@
 
   // ---------- vistas ----------
   function ver(id) {
-    ['vistaPin', 'vistaMarcar', 'vistaConexion', 'vistaParte'].forEach(function (v) { $(v).classList.toggle('oculto', v !== id); });
+    ['vistaPin', 'vistaMarcar', 'vistaConexion', 'vistaParte', 'vistaLeer'].forEach(function (v) { $(v).classList.toggle('oculto', v !== id); });
   }
 
   // ---------- PIN ----------
@@ -110,6 +110,7 @@
     ocupado(true); mensaje('Registrando…'); clearTimeout(timerSalir);
     api('marcar', { pin: pinActual, tipo: tipo }).then(function (r) {
       if (tipo === 'salida') { abrirParte(); mensaje('✓ ' + r.mensaje, 'ok'); return; }
+      if (tipo === 'ingreso' && ultimaInfo && ultimaInfo.ultimoParte && ultimaInfo.ultimoParte.entrega !== ultimaInfo.nombre) { abrirLeer(ultimaInfo.ultimoParte); mensaje('✓ ' + r.mensaje, 'ok'); return; }
       mostrar(r); mensaje('✓ ' + r.mensaje, 'ok');
     }).catch(function (e) {
       ocupado(false); mensaje(e.message, 'err'); programarSalida();
@@ -135,20 +136,43 @@
   }
 
   // ---------- último parte (se muestra al llegar) ----------
-  function pintarUltimoParte(p) {
-    var box = $('ultimoParte');
-    if (!p) { box.classList.add('oculto'); return; }
-    $('ultimoQuien').textContent = 'De ' + (p.entrega || '—') + ' · ' + p.fecha + ' · ' + p.turno;
-    var dl = $('ultimoDatos'); dl.innerHTML = '';
-    [['Pendiente', p.pendiente], ['Impresiones en marcha', p.impresiones], ['Novedades', p.novedades], ['Qué se hizo', p.hizo]]
-      .forEach(function (x) {
+  function llenarParte(p, quien, dl, conCaja) {
+    quien.textContent = 'De ' + (p.entrega || '—') + (p.recibe ? ' para ' + p.recibe : '') + ' · ' + p.fecha + ' · ' + p.turno;
+    dl.innerHTML = '';
+    var filas = [['Qué quedó pendiente', p.pendiente], ['Impresiones en marcha', p.impresiones], ['Faltantes y novedades', p.novedades], ['Qué se hizo', p.hizo]];
+    if (conCaja) filas.push(['Caja y ventas', p.caja]);
+    filas.forEach(function (x) {
         if (!x[1]) return;
         var dt = document.createElement('dt'); dt.textContent = x[0];
         var dd = document.createElement('dd'); dd.textContent = x[1];
         dl.appendChild(dt); dl.appendChild(dd);
       });
+  }
+  function pintarUltimoParte(p) {
+    var box = $('ultimoParte');
+    if (!p) { box.classList.add('oculto'); return; }
+    llenarParte(p, $('ultimoQuien'), $('ultimoDatos'), false);
     box.classList.remove('oculto');
   }
+
+  // ---------- al llegar: leer el último parte ----------
+  var parteALeer = null;
+  function abrirLeer(p) {
+    clearTimeout(timerSalir);
+    parteALeer = p;
+    llenarParte(p, $('leerQuien'), $('leerDatos'), true);
+    ver('vistaLeer');
+    timerSalir = setTimeout(salir, MINUTOS_PARTE * 60000);
+  }
+  $('btnLeido').addEventListener('click', function () {
+    if (!parteALeer) return salir();
+    $('btnLeido').disabled = true; mensaje('Guardando…');
+    api('leido', { pin: pinActual, fila: parteALeer.fila }).then(function (r) {
+      $('btnLeido').disabled = false; parteALeer = null; mensaje('✓ ' + r.mensaje, 'ok'); salir();
+    }).catch(function (e) {
+      $('btnLeido').disabled = false; mensaje(e.message, 'err');
+    });
+  });
 
   // ---------- parte de turno ----------
   var campos = ['pHizo', 'pPendiente', 'pImpresiones', 'pCaja', 'pNovedades'];

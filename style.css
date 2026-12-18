@@ -81,6 +81,9 @@ button.grande:disabled { opacity: .28; cursor: default; }
 .ultimo dl { margin: 8px 0 0; font-size: 15px; line-height: 1.4; }
 .ultimo dt { font-weight: 600; margin-top: 6px; }
 .ultimo dd { margin: 0; white-space: pre-wrap; }
+.leer { margin: 14px 0 0; font-size: 19px; line-height: 1.45; }
+.leer dt { font-weight: 700; margin-top: 14px; color: var(--violeta); }
+.leer dd { margin: 2px 0 0; white-space: pre-wrap; }
 button.link { background: none; border: 0; color: var(--gris); text-decoration: underline; font-size: 16px; padding: 10px; margin-top: 10px; cursor: pointer; }
 button.link.chico { font-size: 13px; opacity: .6; }
 .cuenta { height: 4px; background: #F1ECFB; border-radius: 4px; overflow: hidden; margin-top: 8px; }

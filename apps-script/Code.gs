@@ -224,6 +224,7 @@ function doPost(e) {
     if (d.accion === 'identificar') out = { ok: true, data: identificar(d.pin) };
     else if (d.accion === 'marcar') out = { ok: true, data: marcar(d.pin, d.tipo) };
     else if (d.accion === 'parte') out = { ok: true, data: guardarParte(d.pin, d.datos || {}) };
+    else if (d.accion === 'leido') out = { ok: true, data: marcarLeido(d.pin, d.fila) };
     else throw new Error('Acción inválida.');
   } catch (err) {
     out = { ok: false, error: err.message };
@@ -297,6 +298,16 @@ function guardarParte(pin, d) {
   return { mensaje: 'Parte de turno guardado. ¡Gracias, ' + nombre + '!' };
 }
 
+/** El que llega confirma que leyó el último parte: se tilda "Leído por quien recibe" (columna J). */
+function marcarLeido(pin, fila) {
+  const nombre = validarPin_(pin);
+  const sh = hojaParte_();
+  fila = Number(fila);
+  if (!(fila >= 2 && fila <= sh.getLastRow()) || sh.getRange(fila, 1).getValue() === '') throw new Error('No encuentro ese parte.');
+  sh.getRange(fila, 10).setValue(true);
+  return { mensaje: 'Listo, ' + nombre + '. ¡Buen turno!' };
+}
+
 /** El último parte cargado (para que lo lea el que llega). */
 function ultimoParte_() {
   const sh = hojaParte_();
@@ -307,7 +318,7 @@ function ultimoParte_() {
   for (let i = filas.length - 1; i >= 0; i--) {
     const f = filas[i];
     if (f[0] !== '') {
-      return { fecha: f[0], turno: f[1], entrega: f[2], recibe: f[3], hizo: f[4], pendiente: f[5],
+      return { fila: ini + i, fecha: f[0], turno: f[1], entrega: f[2], recibe: f[3], hizo: f[4], pendiente: f[5],
         impresiones: f[6], caja: f[7], novedades: f[8] };
     }
   }
