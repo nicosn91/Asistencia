@@ -78,7 +78,11 @@
     if (!pin) return mensaje('Escribí tu PIN.', 'err');
     ocupadoAhora = true; mensaje('Verificando…');
     api('identificar', { pin: pin }).then(function (r) {
-      pinActual = pin; limpiarPin(); mensaje(''); mostrar(r);
+      pinActual = pin; limpiarPin(); mensaje('');
+      var p = r.ultimoParte;
+      // Si hay un parte sin leer de otro compañero, se muestra primero en grande
+      if (!r.adentro && p && !p.leido && p.entrega !== r.nombre) { ultimaInfo = r; abrirLeer(p, r); }
+      else mostrar(r);
     }).catch(function (e) {
       ocupadoAhora = false; limpiarPin(); mensaje(e.message, 'err');
     });
@@ -110,7 +114,6 @@
     ocupado(true); mensaje('Registrando…'); clearTimeout(timerSalir);
     api('marcar', { pin: pinActual, tipo: tipo }).then(function (r) {
       if (tipo === 'salida') { abrirParte(); mensaje('✓ ' + r.mensaje, 'ok'); return; }
-      if (tipo === 'ingreso' && ultimaInfo && ultimaInfo.ultimoParte && ultimaInfo.ultimoParte.entrega !== ultimaInfo.nombre) { abrirLeer(ultimaInfo.ultimoParte); mensaje('✓ ' + r.mensaje, 'ok'); return; }
       mostrar(r); mensaje('✓ ' + r.mensaje, 'ok');
     }).catch(function (e) {
       ocupado(false); mensaje(e.message, 'err'); programarSalida();
@@ -151,15 +154,15 @@
   function pintarUltimoParte(p) {
     var box = $('ultimoParte');
     if (!p) { box.classList.add('oculto'); return; }
-    llenarParte(p, $('ultimoQuien'), $('ultimoDatos'), false);
+    llenarParte(p, $('ultimoQuien'), $('ultimoDatos'), true);
     box.classList.remove('oculto');
   }
 
   // ---------- al llegar: leer el último parte ----------
-  var parteALeer = null;
-  function abrirLeer(p) {
+  var parteALeer = null, infoAlLeer = null;
+  function abrirLeer(p, r) {
     clearTimeout(timerSalir);
-    parteALeer = p;
+    parteALeer = p; infoAlLeer = r;
     llenarParte(p, $('leerQuien'), $('leerDatos'), true);
     ver('vistaLeer');
     timerSalir = setTimeout(salir, MINUTOS_PARTE * 60000);
@@ -168,7 +171,8 @@
     if (!parteALeer) return salir();
     $('btnLeido').disabled = true; mensaje('Guardando…');
     api('leido', { pin: pinActual, fila: parteALeer.fila }).then(function (r) {
-      $('btnLeido').disabled = false; parteALeer = null; mensaje('✓ ' + r.mensaje, 'ok'); salir();
+      $('btnLeido').disabled = false; parteALeer = null; mensaje('');
+      if (infoAlLeer) { infoAlLeer.ultimoParte.leido = true; mostrar(infoAlLeer); } else salir();
     }).catch(function (e) {
       $('btnLeido').disabled = false; mensaje(e.message, 'err');
     });

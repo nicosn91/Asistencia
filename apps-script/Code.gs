@@ -320,11 +320,12 @@ function ultimoParte_() {
   if (!fila) return null;
   const ini = fila;
   const filas = sh.getRange(fila, 1, 1, 9).getDisplayValues();
+  const leido = sh.getRange(fila, 10).getValue() === true;
   for (let i = filas.length - 1; i >= 0; i--) {
     const f = filas[i];
     if (f[0] !== '') {
       return { fila: ini + i, fecha: f[0], turno: f[1], entrega: f[2], recibe: f[3], hizo: f[4], pendiente: f[5],
-        impresiones: f[6], caja: f[7], novedades: f[8] };
+        impresiones: f[6], caja: f[7], novedades: f[8], leido: leido };
     }
   }
   return null;
