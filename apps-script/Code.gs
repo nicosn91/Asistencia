@@ -18,10 +18,20 @@ const HOJA_JORNADAS = 'Tramos';            // una fila por cada ingreso/salida
 const HOJA_DIARIO = 'Resumen diario';     // horas por día y empleado (reales y redondeadas)
 const HOJA_MENSUAL = 'Resumen mensual';   // horas redondeadas por mes y empleado
 const HOJA_LOG = 'Registro';              // historial crudo de cada toque de botón
+const HOJA_VALORES = 'Valor hora';        // valor de la hora de cada empleado (lo completa el dueño)
 
 const MAX_HORAS_TRAMO = 16;        // si alguien se olvidó de marcar salida, pasado esto el tramo queda "SIN MARCAR"
 const MAX_INTENTOS_FALLIDOS = 10;  // PIN incorrecto: bloqueo tras esta cantidad seguida de errores
 const MINUTOS_BLOQUEO = 5;         // duración del bloqueo; un PIN correcto pone el contador en cero
+/**
+ * TURNOS: se usan para detectar llegadas tarde.
+ * Un ingreso cuenta para el turno si es desde 2 h antes del inicio hasta el fin.
+ */
+const TURNOS = [
+  { nombre: 'Mañana', inicio: '09:00', fin: '13:00' },
+  { nombre: 'Tarde', inicio: '16:00', fin: '20:00' }
+];
+const MIN_TOLERANCIA = 5;          // llegar hasta 5 min después del inicio no cuenta como tarde
 const HORA_CONTROL = 21;           // todos los días a esta hora se revisan las salidas sin marcar (el local cierra a las 20)
 
 /**
@@ -51,7 +61,16 @@ function configurar() {
 
   const ss = libro_();
   ss.setSpreadsheetTimeZone(TZ);
-  [HOJA_JORNADAS, HOJA_DIARIO, HOJA_MENSUAL, HOJA_LOG].forEach(hoja_);
+  [HOJA_JORNADAS, HOJA_DIARIO, HOJA_MENSUAL, HOJA_LOG, HOJA_VALORES].forEach(hoja_);
+  asegurarColumnaTarde_();
+  // Cada empleado en la hoja "Valor hora" (el valor lo completa el dueño)
+  const val = hoja_(HOJA_VALORES);
+  const ya = valoresHora_();
+  Object.keys(pines).forEach(function (p) {
+    const nom = pines[p];
+    if (!(nom in ya)) val.appendRow([nom, 0]);
+  });
+  val.getRange(2, 2, Math.max(val.getLastRow() - 1, 1), 1).setNumberFormat('$ #,##0');
   recalcularResumen();
 
   // Control diario de salidas sin marcar (se borra el anterior para no duplicarlo)
@@ -169,12 +188,14 @@ function marcar(pin, tipo) {
         const desde = Utilities.formatDate(sh.getRange(fila, 3).getValue(), TZ, 'HH:mm');
         throw new Error('Ya marcaste ingreso a las ' + desde + '. Si te vas, tocá "Me fui".');
       }
-      sh.appendRow([fechaSola_(ahora), nombre, ahora, '', '']);
+      const tarde = minutosTarde_(ahora);
+      sh.appendRow([fechaSola_(ahora), nombre, ahora, '', '', tarde || '']);
       const r = sh.getLastRow();
       sh.getRange(r, 1).setNumberFormat('dd/mm/yyyy');
       sh.getRange(r, 3, 1, 2).setNumberFormat('HH:mm');
       sh.getRange(r, 5).setNumberFormat('[h]:mm');
-      mensaje = 'Ingreso registrado a las ' + hora;
+      if (tarde) sh.getRange(r, 6).setBackground('#ffe3c2');
+      mensaje = 'Ingreso registrado a las ' + hora + (tarde ? ' (' + tarde + ' min tarde)' : '');
     } else if (tipo === 'salida') {
       if (!fila) throw new Error('No tenés un ingreso abierto. Tocá "Ingresé" primero.');
       const ingreso = sh.getRange(fila, 3).getValue();
@@ -202,6 +223,78 @@ function marcar(pin, tipo) {
 /* ---------- Cálculos ---------- */
 
 /** Redondea una duración (ms) a enteros o medias horas según MIN_REDONDEO_ARRIBA. */
+/** Minutos de llegada tarde para un ingreso (0 si llegó a horario o dentro de la tolerancia). */
+function minutosTarde_(ing) {
+  const hm = Utilities.formatDate(ing, TZ, 'HH:mm').split(':');
+  const m = Number(hm[0]) * 60 + Number(hm[1]);
+  for (let i = 0; i < TURNOS.length; i++) {
+    const ini = aMin_(TURNOS[i].inicio), fin = aMin_(TURNOS[i].fin);
+    if (m >= ini - 120 && m < fin) {
+      const t = m - ini;
+      return t > MIN_TOLERANCIA ? t : 0;
+    }
+  }
+  return 0;
+}
+
+function aMin_(s) {
+  const p = s.split(':');
+  return Number(p[0]) * 60 + Number(p[1]);
+}
+
+/** Convierte lo que hay en una celda de hora en fecha completa (si se escribió solo la hora, usa el día de la fila). */
+function aFecha_(valor, texto, dia) {
+  if (!(valor instanceof Date)) return null;
+  if (valor.getFullYear() >= 1900) return valor;
+  const hm = String(texto).match(/(\d{1,2}):(\d{2})/);
+  if (!hm || !(dia instanceof Date)) return null;
+  const d = Utilities.formatDate(dia, TZ, 'yyyy-MM-dd') + 'T' + ('0' + hm[1]).slice(-2) + ':' + hm[2] + ':00';
+  return new Date(d + Utilities.formatDate(dia, TZ, 'XXX'));
+}
+
+/** Agrega el encabezado de la columna F en "Tramos" si la hoja es de antes. */
+function asegurarColumnaTarde_() {
+  const sh = hoja_(HOJA_JORNADAS);
+  if (sh.getRange(1, 6).getValue() === '') {
+    sh.getRange(1, 6).setValue('Llegó tarde (min)')
+      .setFontWeight('bold').setBackground('#1f3a5f').setFontColor('#ffffff');
+    sh.setColumnWidth(6, 150);
+  }
+}
+
+/** Recalcula la columna "Llegó tarde (min)" (por si se corrigió un ingreso a mano) y devuelve las llegadas tarde. */
+function tardanzas_() {
+  const sh = hoja_(HOJA_JORNADAS);
+  asegurarColumnaTarde_();
+  const n = sh.getLastRow() - 1;
+  const lista = [];
+  if (n < 1) return lista;
+  const datos = sh.getRange(2, 1, n, 3).getValues();
+  const textos = sh.getRange(2, 3, n, 1).getDisplayValues();
+  const col = datos.map(function (f, i) {
+    const ing = aFecha_(f[2], textos[i][0], f[0]);
+    if (!ing) return [''];
+    const t = minutosTarde_(ing);
+    if (t) lista.push({ mes: Utilities.formatDate(ing, TZ, 'yyyy-MM'), nombre: f[1], min: t });
+    return [t || ''];
+  });
+  sh.getRange(2, 6, n, 1).setValues(col)
+    .setBackgrounds(col.map(function (c) { return [c[0] ? '#ffe3c2' : null]; }));
+  return lista;
+}
+
+/** Valor de la hora por empleado, de la hoja "Valor hora". */
+function valoresHora_() {
+  const sh = hoja_(HOJA_VALORES);
+  const n = sh.getLastRow() - 1;
+  const r = {};
+  if (n < 1) return r;
+  sh.getRange(2, 1, n, 2).getValues().forEach(function (f) {
+    if (f[0] !== '') r[String(f[0]).trim()] = Number(f[1]) || 0;
+  });
+  return r;
+}
+
 function redondear_(ms) {
   const min = Math.round(ms / 60000);
   let medias = Math.floor(min / 30);
@@ -260,10 +353,17 @@ function recalcularResumen() {
   const meses = {};
   lista.forEach(function (d) {
     const k = d.dia.slice(0, 7) + '|' + d.nombre;
-    if (!meses[k]) meses[k] = { mes: d.dia.slice(0, 7), nombre: d.nombre, dias: 0, horas: 0 };
+    if (!meses[k]) meses[k] = { mes: d.dia.slice(0, 7), nombre: d.nombre, dias: 0, horas: 0, tardes: 0, minTarde: 0 };
     meses[k].dias++;
     meses[k].horas += redondear_(d.ms);
   });
+  tardanzas_().forEach(function (t) {
+    const k = t.mes + '|' + t.nombre;
+    if (!meses[k]) meses[k] = { mes: t.mes, nombre: t.nombre, dias: 0, horas: 0, tardes: 0, minTarde: 0 };
+    meses[k].tardes++;
+    meses[k].minTarde += t.min;
+  });
+  const valores = valoresHora_();
   // Un bloque por mes (el más reciente arriba):
   //   HORAS TOTALES EN EL MES DE DICIEMBRE 2026
   //   Empleado | Días trabajados | Horas totales
@@ -278,23 +378,32 @@ function recalcularResumen() {
   mensual.getRange(1, 1, mensual.getMaxRows(), mensual.getMaxColumns()).breakApart();
   mensual.setFrozenRows(0);
   mensual.setColumnWidth(1, 220);
-  mensual.setColumnWidths(2, 2, 160);
+  mensual.setColumnWidths(2, 6, 140);
 
   let fila = 1;
   Object.keys(porMes).sort().reverse().forEach(function (mes) {
     const nombreMes = MESES[Number(mes.slice(5, 7)) - 1].toUpperCase() + ' ' + mes.slice(0, 4);
-    mensual.getRange(fila, 1, 1, 3).merge()
+    mensual.getRange(fila, 1, 1, 7).merge()
       .setValue('HORAS TOTALES EN EL MES DE ' + nombreMes)
       .setFontWeight('bold').setFontSize(12)
       .setBackground('#1f3a5f').setFontColor('#ffffff');
-    mensual.getRange(fila + 1, 1, 1, 3)
-      .setValues([['Empleado', 'Días trabajados', 'Horas totales']])
+    mensual.getRange(fila + 1, 1, 1, 7)
+      .setValues([['Empleado', 'Días trabajados', 'Horas totales', 'Llegadas tarde', 'Minutos tarde', 'Valor hora', 'A pagar']])
       .setFontWeight('bold').setBackground('#dde5ef');
     const empleados = porMes[mes].sort(function (a, b) { return a.nombre < b.nombre ? -1 : 1; });
-    mensual.getRange(fila + 2, 1, empleados.length, 3)
-      .setValues(empleados.map(function (m) { return [m.nombre, m.dias, m.horas]; }));
+    mensual.getRange(fila + 2, 1, empleados.length, 7)
+      .setValues(empleados.map(function (m) {
+        const vh = valores[m.nombre] || 0;
+        return [m.nombre, m.dias, m.horas, m.tardes, m.minTarde, vh, m.horas * vh];
+      }));
     mensual.getRange(fila + 2, 3, empleados.length, 1).setNumberFormat('0.0').setFontWeight('bold');
-    fila += empleados.length + 3; // fila en blanco entre meses
+    mensual.getRange(fila + 2, 6, empleados.length, 2).setNumberFormat('$ #,##0');
+    mensual.getRange(fila + 2, 7, empleados.length, 1).setFontWeight('bold');
+    const totalPagar = empleados.reduce(function (s, m) { return s + m.horas * (valores[m.nombre] || 0); }, 0);
+    mensual.getRange(fila + 2 + empleados.length, 6, 1, 2)
+      .setValues([['Total', totalPagar]]).setFontWeight('bold');
+    mensual.getRange(fila + 2 + empleados.length, 7).setNumberFormat('$ #,##0');
+    fila += empleados.length + 4; // fila de total y fila en blanco entre meses
   });
 }
 
@@ -399,10 +508,11 @@ function hoja_(nombre) {
   if (!sh) {
     sh = ss.insertSheet(nombre);
     const enc = {};
-    enc[HOJA_JORNADAS] = ['Fecha', 'Empleado', 'Ingreso', 'Salida', 'Horas del tramo'];
+    enc[HOJA_JORNADAS] = ['Fecha', 'Empleado', 'Ingreso', 'Salida', 'Horas del tramo', 'Llegó tarde (min)'];
     enc[HOJA_DIARIO] = ['Fecha', 'Empleado', 'Tramos', 'Horas reales', 'Horas redondeadas'];
     enc[HOJA_MENSUAL] = ['Mes', 'Empleado', 'Días trabajados', 'Horas redondeadas'];
     enc[HOJA_LOG] = ['Fecha y hora', 'Empleado', 'Acción'];
+    enc[HOJA_VALORES] = ['Empleado', 'Valor hora ($)'];
     const e = enc[nombre];
     sh.getRange(1, 1, 1, e.length).setValues([e])
       .setFontWeight('bold').setBackground('#1f3a5f').setFontColor('#ffffff');
