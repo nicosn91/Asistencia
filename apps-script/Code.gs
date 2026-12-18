@@ -86,39 +86,81 @@ function configurar() {
 
 /**
  * Se ejecuta sola todos los días a las HORA_CONTROL.
- * Cierra como "SIN MARCAR" los tramos que quedaron abiertos y manda un mail al dueño
+ * Cierra los tramos que quedaron abiertos (a la hora de fin del turno; si no hay turno, "SIN MARCAR") y manda un mail al dueño
  * de la planilla con la lista, para que cargue la hora real de salida.
  */
 function revisarSalidasSinMarcar() {
-  recalcularResumen(); // así también entran las correcciones hechas a mano en el día
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
-  const pendientes = [];
+  const cerrados = [], pendientes = [];
   try {
     const sh = hoja_(HOJA_JORNADAS);
+    asegurarColumnaTarde_();
     const n = sh.getLastRow() - 1;
-    if (n < 1) return;
-    const datos = sh.getRange(2, 1, n, 4).getValues();
-    datos.forEach(function (f, i) {
-      if (!(f[2] instanceof Date) || f[3] !== '') return; // solo tramos con ingreso y sin salida
-      const fila = i + 2;
-      sh.getRange(fila, 4).setValue('SIN MARCAR');
-      sh.getRange(fila, 1, 1, 5).setBackground('#fde2e1');
-      pendientes.push(f[1] + ': entró el ' + Utilities.formatDate(f[2], TZ, 'dd/MM/yyyy') +
-        ' a las ' + Utilities.formatDate(f[2], TZ, 'HH:mm') + ' (fila ' + fila + ' de "' + HOJA_JORNADAS + '")');
-    });
+    if (n > 0) {
+      const datos = sh.getRange(2, 1, n, 4).getValues();
+      datos.forEach(function (f, i) {
+        if (!(f[2] instanceof Date) || f[3] !== '') return; // solo tramos con ingreso y sin salida
+        const fila = i + 2;
+        const quien = f[1] + ': entró el ' + Utilities.formatDate(f[2], TZ, 'dd/MM/yyyy') +
+          ' a las ' + Utilities.formatDate(f[2], TZ, 'HH:mm');
+        const fin = cerrarAutomatico_(sh, fila, f[2]);
+        if (fin) cerrados.push(quien + ', se cerró a las ' + Utilities.formatDate(fin, TZ, 'HH:mm') + ' (fila ' + fila + ')');
+        else {
+          marcarSinSalida_(sh, fila);
+          pendientes.push(quien + ' (fila ' + fila + ')');
+        }
+      });
+    }
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
-  if (!pendientes.length) return;
-  const ss = libro_();
+  recalcularResumen(); // así también entran las correcciones hechas a mano en el día
+  if (!cerrados.length && !pendientes.length) return;
+  let cuerpo = '';
+  if (cerrados.length) {
+    cuerpo += 'No marcaron "Me fui". Se les puso como salida la hora de fin de su turno:\n\n- ' + cerrados.join('\n- ') +
+      '\n\nSi se fueron antes, corregí la hora en la columna "Salida" de la hoja "' + HOJA_JORNADAS + '".\n\n';
+  }
+  if (pendientes.length) {
+    cuerpo += 'No marcaron "Me fui" y el ingreso no coincide con ningún turno, así que no suman horas:\n\n- ' +
+      pendientes.join('\n- ') + '\n\nEscribí la hora de salida en la columna "Salida" (por ejemplo 20:00).\n\n';
+  }
+  cuerpo += 'Los resúmenes se recalculan solos cada noche.\n\nPlanilla: ' + libro_().getUrl();
+  const total = cerrados.length + pendientes.length;
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(),
-    'Asistencia: ' + pendientes.length + (pendientes.length === 1 ? ' salida sin marcar' : ' salidas sin marcar'),
-    'Estas personas marcaron "Ingresé" y no marcaron "Me fui":\n\n- ' + pendientes.join('\n- ') +
-    '\n\nEsos tramos no suman horas. Para corregirlos, escribí la hora de salida en la columna "Salida" ' +
-    'de la hoja "' + HOJA_JORNADAS + '" (por ejemplo 20:00) y después usá el menú Asistencia -> Recalcular resúmenes.' +
-    '\n\nPlanilla: ' + ss.getUrl());
+    'Asistencia: ' + total + (total === 1 ? ' salida sin marcar' : ' salidas sin marcar'), cuerpo);
+}
+
+/** Fin del turno al que corresponde un ingreso (null si no coincide con ningún turno). */
+function finTurno_(ing) {
+  const hm = Utilities.formatDate(ing, TZ, 'HH:mm').split(':');
+  const m = Number(hm[0]) * 60 + Number(hm[1]);
+  for (let i = 0; i < TURNOS.length; i++) {
+    const ini = aMin_(TURNOS[i].inicio), fin = aMin_(TURNOS[i].fin);
+    if (m >= ini - 120 && m < fin) {
+      const d = Utilities.formatDate(ing, TZ, 'yyyy-MM-dd') + 'T' + TURNOS[i].fin + ':00';
+      return new Date(d + Utilities.formatDate(ing, TZ, 'XXX'));
+    }
+  }
+  return null;
+}
+
+/** Pone como salida el fin del turno. Devuelve la hora puesta, o null si no se pudo. */
+function cerrarAutomatico_(sh, fila, ing) {
+  const fin = finTurno_(ing);
+  if (!fin || fin <= ing) return null;
+  sh.getRange(fila, 4).setValue(fin).setNumberFormat('HH:mm');
+  sh.getRange(fila, 5).setValue((fin - ing) / 86400000).setNumberFormat('[h]:mm');
+  sh.getRange(fila, 7).setValue('Salida automática (no marcó "Me fui")');
+  sh.getRange(fila, 1, 1, 5).setBackground('#fff4d6');
+  return fin;
+}
+
+function marcarSinSalida_(sh, fila) {
+  sh.getRange(fila, 4).setValue('SIN MARCAR');
+  sh.getRange(fila, 1, 1, 5).setBackground('#fde2e1');
 }
 
 /** Menú en la planilla para recalcular después de corregir algo a mano. */
@@ -174,12 +216,18 @@ function marcar(pin, tipo) {
     const sh = hoja_(HOJA_JORNADAS);
     let fila = filaAbierta_(sh, nombre);
 
-    // Tramo viejo sin salida (se olvidó de marcar): queda como SIN MARCAR y no suma horas
+    // Si al marcar "Ingresé" tiene un tramo abierto de un turno que ya terminó (ej. no marcó la salida
+    // a la mañana), ese tramo se cierra a la hora de fin de su turno.
     if (fila) {
       const ingresoPrevio = sh.getRange(fila, 3).getValue();
-      if ((ahora - ingresoPrevio) / 3600000 > MAX_HORAS_TRAMO) {
-        sh.getRange(fila, 4).setValue('SIN MARCAR');
-        sh.getRange(fila, 1, 1, 5).setBackground('#fde2e1');
+      const finPrevio = finTurno_(ingresoPrevio);
+      if (tipo === 'ingreso' && finPrevio && ahora > finPrevio) {
+        asegurarColumnaTarde_();
+        cerrarAutomatico_(sh, fila, ingresoPrevio);
+        fila = null;
+      } else if ((ahora - ingresoPrevio) / 3600000 > MAX_HORAS_TRAMO) {
+        asegurarColumnaTarde_();
+        if (!cerrarAutomatico_(sh, fila, ingresoPrevio)) marcarSinSalida_(sh, fila);
         fila = null;
       }
     }
@@ -260,6 +308,11 @@ function asegurarColumnaTarde_() {
     sh.getRange(1, 6).setValue('Llegó tarde (min)')
       .setFontWeight('bold').setBackground('#1f3a5f').setFontColor('#ffffff');
     sh.setColumnWidth(6, 150);
+  }
+  if (sh.getRange(1, 7).getValue() === '') {
+    sh.getRange(1, 7).setValue('Observación')
+      .setFontWeight('bold').setBackground('#1f3a5f').setFontColor('#ffffff');
+    sh.setColumnWidth(7, 260);
   }
 }
 
@@ -511,7 +564,7 @@ function hoja_(nombre) {
   if (!sh) {
     sh = ss.insertSheet(nombre);
     const enc = {};
-    enc[HOJA_JORNADAS] = ['Fecha', 'Empleado', 'Ingreso', 'Salida', 'Horas del tramo', 'Llegó tarde (min)'];
+    enc[HOJA_JORNADAS] = ['Fecha', 'Empleado', 'Ingreso', 'Salida', 'Horas del tramo', 'Llegó tarde (min)', 'Observación'];
     enc[HOJA_DIARIO] = ['Fecha', 'Empleado', 'Tramos', 'Horas reales', 'Horas redondeadas'];
     enc[HOJA_MENSUAL] = ['Mes', 'Empleado', 'Días trabajados', 'Horas redondeadas'];
     enc[HOJA_LOG] = ['Fecha y hora', 'Empleado', 'Acción'];
