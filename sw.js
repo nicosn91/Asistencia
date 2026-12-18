@@ -1,6 +1,6 @@
 // Guarda la pantalla para que abra rápido. Las marcas (script.google.com) nunca se guardan:
 // sin internet la app avisa y no marca.
-var CACHE = 'asistencia-v4';
+var CACHE = 'asistencia-v7';
 var ARCHIVOS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
 
 self.addEventListener('install', function (e) {
