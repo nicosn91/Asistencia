@@ -2,6 +2,9 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var SEGUNDOS_PANTALLA = 15; // vuelve sola al PIN para que el próximo no use la sesión del anterior
+  var SEGUNDOS_PANTALLA_SALIDA = 40; // al irse, más tiempo para ver el recordatorio del parte
+  // Pestaña "Parte de turno" de la planilla de gestión del local
+  var URL_PARTE = 'https://docs.google.com/spreadsheets/d/1dKBjdQp1wkbXeVnfV54JuPc9UyrIA4oNCvJSTci1Xek/edit#gid=1';
   var pinActual = null, timerSalir = null, ocupadoAhora = false;
 
   function leer(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -86,6 +89,7 @@
   // ---------- marcar ----------
   function mostrar(r) {
     ver('vistaMarcar');
+    $('recordatorioParte').classList.add('oculto');
     $('saludo').textContent = 'Hola, ' + r.nombre;
     $('estado').textContent = r.adentro ? 'Estás trabajando desde las ' + r.desde : 'No estás marcado como adentro';
     $('estado').classList.toggle('adentro', !!r.adentro);
@@ -106,19 +110,25 @@
     ocupado(true); mensaje('Registrando…'); clearTimeout(timerSalir);
     api('marcar', { pin: pinActual, tipo: tipo }).then(function (r) {
       mostrar(r); mensaje('✓ ' + r.mensaje, 'ok');
+      if (tipo === 'salida') {
+        $('linkParte').href = URL_PARTE;
+        $('recordatorioParte').classList.remove('oculto');
+        programarSalida(SEGUNDOS_PANTALLA_SALIDA);
+      }
     }).catch(function (e) {
       ocupado(false); mensaje(e.message, 'err'); programarSalida();
     });
   }
 
-  function programarSalida() {
+  function programarSalida(seg) {
+    seg = seg || SEGUNDOS_PANTALLA;
     clearTimeout(timerSalir);
     var barra = $('barra');
     barra.style.transition = 'none'; barra.style.transform = 'scaleX(1)';
     void barra.offsetWidth;
-    barra.style.transition = 'transform ' + SEGUNDOS_PANTALLA + 's linear';
+    barra.style.transition = 'transform ' + seg + 's linear';
     barra.style.transform = 'scaleX(0)';
-    timerSalir = setTimeout(salir, SEGUNDOS_PANTALLA * 1000);
+    timerSalir = setTimeout(salir, seg * 1000);
   }
 
   function salir() {

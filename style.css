@@ -71,6 +71,8 @@ button.grande:disabled { opacity: .28; cursor: default; }
 .verde { background: var(--verde); }
 .naranja { background: var(--naranja-osc); }
 .violeta { background: var(--violeta); }
+.recordatorio { background: #FFF1DE; border: 2px solid var(--naranja); border-radius: 14px; padding: 14px; margin: 12px 0; font-size: 16px; line-height: 1.4; }
+.recordatorio .boton { display: block; text-align: center; text-decoration: none; color: #fff; margin-top: 12px; padding: 14px; border-radius: 12px; font-weight: 700; }
 button.link { background: none; border: 0; color: var(--gris); text-decoration: underline; font-size: 16px; padding: 10px; margin-top: 10px; cursor: pointer; }
 button.link.chico { font-size: 13px; opacity: .6; }
 .cuenta { height: 4px; background: #F1ECFB; border-radius: 4px; overflow: hidden; margin-top: 8px; }
