@@ -90,6 +90,7 @@ function configurar() {
  * de la planilla con la lista, para que cargue la hora real de salida.
  */
 function revisarSalidasSinMarcar() {
+  recalcularResumen(); // así también entran las correcciones hechas a mano en el día
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   const pendientes = [];
