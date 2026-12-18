@@ -310,8 +310,10 @@ function dias_() {
   const dias = {};
   if (n < 1) return dias;
   const textos = sh.getRange(2, 4, n, 1).getDisplayValues(); // "Salida" tal como se ve (HH:mm)
+  const textosIng = sh.getRange(2, 3, n, 1).getDisplayValues(); // "Ingreso" tal como se ve
   sh.getRange(2, 1, n, 4).getValues().forEach(function (f, i) {
-    const ing = f[2];
+    // Ingreso cargado a mano escribiendo solo la hora (ej. 9:00): se toma el día de la columna Fecha
+    const ing = aFecha_(f[2], textosIng[i][0], f[0]);
     let sal = f[3];
     if (!(ing instanceof Date) || !(sal instanceof Date)) return; // abiertos o SIN MARCAR no suman
     // Salida corregida a mano escribiendo solo la hora (ej. 20:00): se toma el mismo día del ingreso
