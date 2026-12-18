@@ -241,7 +241,7 @@ function identificar(pin) {
   const pines = JSON.parse(PropertiesService.getScriptProperties().getProperty('PINES') || '{}');
   r.companeros = Object.keys(pines).map(function (p) { return pines[p]; })
     .filter(function (n, i, a) { return n !== nombre && a.indexOf(n) === i; });
-  try { r.ultimoParte = ultimoParte_(); } catch (e) { r.ultimoParte = null; }
+  try { r.ultimoParte = ultimoParte_(); } catch (e) { r.ultimoParte = null; r.errorParte = e.message; }
   return r;
 }
 
