@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#1B1B3A">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <header>
@@ -48,10 +48,6 @@
         <div id="estado" class="estado"></div>
         <button id="btnIngreso" class="grande verde">Ingresé</button>
         <button id="btnSalida" class="grande naranja">Me fui</button>
-        <div id="recordatorioParte" class="recordatorio oculto">
-          <b>Antes de irte:</b> completá el Parte de turno (qué hiciste, qué quedó pendiente y qué tiene que hacer el que sigue).
-          <a id="linkParte" class="grande violeta boton" target="_blank" rel="noopener">Abrir Parte de turno</a>
-        </div>
         <button id="btnTerminar" class="link">Terminar</button>
         <div class="cuenta"><div id="barra"></div></div>
       </div>
@@ -61,7 +57,32 @@
         <div id="diasMes" class="gris"></div>
         <h2>Hoy</h2>
         <ul id="tramos"></ul>
+        <div id="ultimoParte" class="ultimo oculto">
+          <h2>Último parte de turno</h2>
+          <div id="ultimoQuien" class="gris"></div>
+          <dl id="ultimoDatos"></dl>
+        </div>
       </div>
+    </section>
+
+    <!-- Parte de turno (se abre solo al tocar "Me fui") -->
+    <section id="vistaParte" class="tarjeta parte oculto">
+      <h1>Parte de turno</h1>
+      <p class="gris">Contale al que sigue cómo quedó todo. Con completar lo que hiciste o lo pendiente alcanza.</p>
+      <label for="pRecibe">¿Quién recibe el turno?</label>
+      <select id="pRecibe"></select>
+      <label for="pHizo">Qué se hizo</label>
+      <textarea id="pHizo" rows="3" placeholder="Ej.: atendí 6 clientes, repuse el estante de renos"></textarea>
+      <label for="pPendiente">Qué quedó pendiente</label>
+      <textarea id="pPendiente" rows="3" placeholder="Ej.: llamar a Laura por el presupuesto"></textarea>
+      <label for="pImpresiones">Impresiones en marcha</label>
+      <textarea id="pImpresiones" rows="2" placeholder="Ej.: A1 Combo #1, cartel de Juan, termina 21 h"></textarea>
+      <label for="pCaja">Caja y ventas</label>
+      <input id="pCaja" type="text" placeholder="Ej.: efectivo $25.000, transferencias $40.000">
+      <label for="pNovedades">Faltantes y novedades</label>
+      <textarea id="pNovedades" rows="2" placeholder="Ej.: queda poco PLA negro"></textarea>
+      <button id="btnEnviarParte" class="grande violeta">Enviar parte</button>
+      <button id="btnOmitirParte" class="link">Ahora no</button>
     </section>
 
     <!-- Conexión (una sola vez por computadora) -->

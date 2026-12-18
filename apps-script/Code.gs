@@ -19,6 +19,10 @@ const HOJA_DIARIO = 'Resumen diario';     // horas por día y empleado (reales y
 const HOJA_MENSUAL = 'Resumen mensual';   // horas redondeadas por mes y empleado
 const HOJA_LOG = 'Registro';              // historial crudo de cada toque de botón
 const HOJA_VALORES = 'Valor hora';        // valor de la hora de cada empleado (lo completa el dueño)
+// Planilla de gestión del local: el parte de turno que se carga desde la app va a su pestaña "Parte de turno".
+// (el ID es lo que está entre /d/ y /edit en su dirección; la cuenta dueña de este script tiene que poder editarla)
+const ID_GESTION = '';
+const HOJA_PARTE = 'Parte de turno';
 
 const MAX_HORAS_TRAMO = 16;        // si alguien se olvidó de marcar salida, pasado esto el tramo queda "SIN MARCAR"
 const MAX_INTENTOS_FALLIDOS = 10;  // PIN incorrecto: bloqueo tras esta cantidad seguida de errores
@@ -219,6 +223,7 @@ function doPost(e) {
     validarClave_(d.clave);
     if (d.accion === 'identificar') out = { ok: true, data: identificar(d.pin) };
     else if (d.accion === 'marcar') out = { ok: true, data: marcar(d.pin, d.tipo) };
+    else if (d.accion === 'parte') out = { ok: true, data: guardarParte(d.pin, d.datos || {}) };
     else throw new Error('Acción inválida.');
   } catch (err) {
     out = { ok: false, error: err.message };
@@ -229,7 +234,84 @@ function doPost(e) {
 
 /** Valida el PIN y devuelve nombre, estado, tramos de hoy y horas del mes. */
 function identificar(pin) {
-  return info_(validarPin_(pin));
+  const nombre = validarPin_(pin);
+  const r = info_(nombre);
+  // Compañeros (para elegir quién recibe el turno) y último parte (para leer al llegar)
+  const pines = JSON.parse(PropertiesService.getScriptProperties().getProperty('PINES') || '{}');
+  r.companeros = Object.keys(pines).map(function (p) { return pines[p]; })
+    .filter(function (n, i, a) { return n !== nombre && a.indexOf(n) === i; });
+  try { r.ultimoParte = ultimoParte_(); } catch (e) { r.ultimoParte = null; }
+  return r;
+}
+
+/* ---------- Parte de turno ---------- */
+
+function hojaParte_() {
+  if (!ID_GESTION) throw new Error('Falta conectar la planilla de gestión (ID_GESTION).');
+  const sh = SpreadsheetApp.openById(ID_GESTION).getSheetByName(HOJA_PARTE);
+  if (!sh) throw new Error('No encuentro la pestaña "' + HOJA_PARTE + '" en la planilla de gestión.');
+  return sh;
+}
+
+/** Nombre del turno como figura en la planilla de gestión, ej. "Tarde (16 a 20)". */
+function turnoAhora_(d) {
+  const hm = Utilities.formatDate(d, TZ, 'HH:mm').split(':');
+  const m = Number(hm[0]) * 60 + Number(hm[1]);
+  for (let i = 0; i < TURNOS.length; i++) {
+    const ini = aMin_(TURNOS[i].inicio), fin = aMin_(TURNOS[i].fin);
+    if (m >= ini - 120 && m <= fin + 120) {
+      return TURNOS[i].nombre + ' (' + Number(TURNOS[i].inicio.split(':')[0]) + ' a ' + Number(TURNOS[i].fin.split(':')[0]) + ')';
+    }
+  }
+  return 'Otro horario';
+}
+
+/** Texto seguro para una celda: recorta y evita que se tome como fórmula. */
+function texto_(s) {
+  s = String(s || '').trim().slice(0, 1500);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+function guardarParte(pin, d) {
+  const nombre = validarPin_(pin);
+  if (!String(d.hizo || '').trim() && !String(d.pendiente || '').trim()) {
+    throw new Error('Completá al menos qué hiciste o qué quedó pendiente.');
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = hojaParte_();
+    const n = Math.max(sh.getLastRow() - 1, 1);
+    const colA = sh.getRange(2, 1, n, 1).getValues();
+    let fila = -1;
+    for (let i = 0; i < colA.length; i++) { if (colA[i][0] === '') { fila = i + 2; break; } }
+    if (fila < 0) fila = sh.getLastRow() + 1;
+    const ahora = new Date();
+    sh.getRange(fila, 1, 1, 9).setValues([[fechaSola_(ahora), turnoAhora_(ahora), nombre, texto_(d.recibe),
+      texto_(d.hizo), texto_(d.pendiente), texto_(d.impresiones), texto_(d.caja), texto_(d.novedades)]]);
+    sh.getRange(fila, 1).setNumberFormat('dd/mm/yyyy');
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { mensaje: 'Parte de turno guardado. ¡Gracias, ' + nombre + '!' };
+}
+
+/** El último parte cargado (para que lo lea el que llega). */
+function ultimoParte_() {
+  const sh = hojaParte_();
+  const ultima = sh.getLastRow();
+  if (ultima < 2) return null;
+  const ini = Math.max(2, ultima - 200);
+  const filas = sh.getRange(ini, 1, ultima - ini + 1, 9).getDisplayValues();
+  for (let i = filas.length - 1; i >= 0; i--) {
+    const f = filas[i];
+    if (f[0] !== '') {
+      return { fecha: f[0], turno: f[1], entrega: f[2], recibe: f[3], hizo: f[4], pendiente: f[5],
+        impresiones: f[6], caja: f[7], novedades: f[8] };
+    }
+  }
+  return null;
 }
 
 /** tipo: 'ingreso' | 'salida' */
