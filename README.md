@@ -1,6 +1,6 @@
 # Asistencia · Lita Pack & 3D
 
-App instalable para que el personal marque "Ingresé" y "Me fui" con su PIN. Se abre en `https://nicosn91.github.io/asistencia/`.
+App instalable para que el personal marque "Ingresé" y "Me fui" con su PIN. Se abre en `https://nicosn91.github.io/Asistencia/`.
 
 - La hora la pone el servidor de Google y las marcas se guardan en una planilla que solo ve el dueño.
 - El código de Apps Script está en `apps-script/` (`Code.gs`, `Index.html`, `appsscript.json`). Los nombres y PIN reales se cargan en la función `configurar()` dentro de Apps Script, nunca en este repositorio (es público).
