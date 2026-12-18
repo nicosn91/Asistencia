@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #f3f5f8; color: #1d2633; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 32px 24px; }
+    .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 24px; }
+    h1 { font-size: 26px; margin: 0; }
+    .reloj { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .card { background: #fff; border-radius: 18px; padding: 28px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+    .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+    .sub { color: #5b6675; margin: 0 0 16px; font-size: 17px; }
+    input[type=password] { width: 100%; font-size: 32px; letter-spacing: 10px; text-align: center; padding: 16px; border: 2px solid #cfd6df; border-radius: 14px; }
+    input:focus { outline: none; border-color: #1f3a5f; }
+    button { width: 100%; border: 0; border-radius: 16px; font-size: 24px; font-weight: 700; padding: 26px 0; margin-top: 14px; color: #fff; cursor: pointer; }
+    button:disabled { opacity: .3; cursor: default; }
+    .azul { background: #1f3a5f; padding: 18px 0; font-size: 20px; }
+    .verde { background: #1e8e4f; }
+    .rojo { background: #c0392b; }
+    .estado { padding: 12px 14px; border-radius: 12px; background: #eef2f7; font-size: 17px; }
+    .lado h3 { margin: 0 0 4px; font-size: 15px; color: #5b6675; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+    .total { font-size: 56px; font-weight: 800; line-height: 1.1; }
+    .total small { font-size: 22px; font-weight: 600; color: #5b6675; }
+    .dias { color: #5b6675; margin: 4px 0 22px; }
+    ul { margin: 6px 0 0; padding-left: 20px; font-size: 18px; line-height: 1.7; }
+    .msg { text-align: center; margin-top: 18px; min-height: 26px; font-size: 18px; font-weight: 600; }
+    .ok { color: #1e8e4f; } .err { color: #c0392b; }
+    .link { background: none; color: #5b6675; font-size: 16px; font-weight: 400; padding: 8px; margin-top: 18px; text-decoration: underline; }
+    .oculto { display: none; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Control de asistencia</h1>
+    <div class="reloj" id="reloj">--:--</div>
+  </div>
+
+  <!-- Paso 1: PIN -->
+  <div id="vistaPin" class="card" style="max-width:440px;margin:0 auto;">
+    <p class="sub">Ingresá tu PIN</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="10">
+    <button class="azul" id="btnEntrar">Continuar</button>
+  </div>
+
+  <!-- Paso 2: botones + horas -->
+  <div id="vistaMarcar" class="grid oculto">
+    <div class="card">
+      <h2 id="saludo" style="margin:0 0 12px;">Hola</h2>
+      <div class="estado" id="estado">…</div>
+      <button class="verde" id="btnIngreso">Ingresé</button>
+      <button class="rojo" id="btnSalida">Me fui</button>
+    </div>
+    <div class="card lado">
+      <h3 id="mesTitulo">Este mes</h3>
+      <div class="total"><span id="horasMes">0</span> <small>horas</small></div>
+      <div class="dias" id="diasMes"></div>
+      <h3>Hoy</h3>
+      <ul id="tramos"></ul>
+    </div>
+  </div>
+
+  <div class="msg" id="msg"></div>
+  <div style="text-align:center;"><button class="link oculto" id="btnSalir" style="width:auto;">Terminar</button></div>
+</div>
+
+<script>
+  var pinActual = null, timerSalir = null;
+  var SEGUNDOS_PANTALLA = 15; // vuelve sola al PIN para que el próximo no use la sesión del anterior
+  var $ = function (id) { return document.getElementById(id); };
+
+  function tick() {
+    var d = new Date();
+    $('reloj').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  tick(); setInterval(tick, 10000);
+
+  function mensaje(t, tipo) { $('msg').textContent = t || ''; $('msg').className = 'msg ' + (tipo || ''); }
+  function ocupado(si) { ['btnEntrar', 'btnIngreso', 'btnSalida'].forEach(function (id) { $(id).disabled = si; }); }
+  function num(h) { return String(h).replace('.', ','); }
+
+  function programarSalida() {
+    clearTimeout(timerSalir);
+    timerSalir = setTimeout(salir, SEGUNDOS_PANTALLA * 1000);
+  }
+
+  function mostrar(r) {
+    $('vistaPin').classList.add('oculto');
+    $('vistaMarcar').classList.remove('oculto');
+    $('btnSalir').classList.remove('oculto');
+    $('saludo').textContent = 'Hola, ' + r.nombre;
+    $('estado').textContent = r.adentro ? 'Estás trabajando desde las ' + r.desde : 'No estás marcado como adentro';
+    $('mesTitulo').textContent = 'Horas de ' + r.mesTexto;
+    $('horasMes').textContent = num(r.horasMes);
+    $('diasMes').textContent = r.diasMes + (r.diasMes === 1 ? ' día trabajado' : ' días trabajados');
+    $('tramos').innerHTML = '';
+    if (!r.tramosHoy.length) {
+      var li = document.createElement('li'); li.textContent = 'Sin registros todavía'; $('tramos').appendChild(li);
+    }
+    r.tramosHoy.forEach(function (t) {
+      var li = document.createElement('li'); li.textContent = t; $('tramos').appendChild(li);
+    });
+    ocupado(false);
+    $('btnIngreso').disabled = r.adentro;
+    $('btnSalida').disabled = !r.adentro;
+    programarSalida();
+  }
+
+  function entrar() {
+    var pin = $('pin').value.trim();
+    if (!pin) return mensaje('Escribí tu PIN.', 'err');
+    ocupado(true); mensaje('Verificando…');
+    google.script.run
+      .withSuccessHandler(function (r) { pinActual = pin; $('pin').value = ''; mensaje(''); mostrar(r); })
+      .withFailureHandler(function (e) { ocupado(false); $('pin').value = ''; mensaje(e.message, 'err'); })
+      .identificar(pin);
+  }
+
+  function marcar(tipo) {
+    ocupado(true); mensaje('Registrando…');
+    google.script.run
+      .withSuccessHandler(function (r) { mostrar(r); mensaje('✓ ' + r.mensaje, 'ok'); })
+      .withFailureHandler(function (e) { ocupado(false); mensaje(e.message, 'err'); programarSalida(); })
+      .marcar(pinActual, tipo);
+  }
+
+  function salir() {
+    clearTimeout(timerSalir);
+    pinActual = null;
+    $('vistaMarcar').classList.add('oculto');
+    $('btnSalir').classList.add('oculto');
+    $('vistaPin').classList.remove('oculto');
+    mensaje('');
+    $('pin').focus();
+  }
+
+  $('btnEntrar').onclick = entrar;
+  $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+  $('btnIngreso').onclick = function () { marcar('ingreso'); };
+  $('btnSalida').onclick = function () { marcar('salida'); };
+  $('btnSalir').onclick = salir;
+  $('pin').focus();
+</script>
+</body>
+</html>

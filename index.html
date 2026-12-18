@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asistencia · Lita Pack & 3D</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="theme-color" content="#1B1B3A">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <header>
+    <div class="marca">
+      <img src="icon.svg" alt="" width="40" height="40">
+      <div>
+        <div class="nombre">Lita <span class="pack">Pack</span> <span class="tresd">&amp; 3D</span></div>
+        <div class="bajada">Control de asistencia</div>
+      </div>
+    </div>
+    <div class="reloj">
+      <div id="hora">--:--</div>
+      <div id="fecha" class="fecha"></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- PIN -->
+    <section id="vistaPin" class="tarjeta pin">
+      <h1>Ingresá tu PIN</h1>
+      <div class="puntos" id="puntos" aria-live="polite"></div>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="10" aria-label="PIN">
+      <div class="teclado" id="teclado">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="borrar" class="suave" aria-label="Borrar">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok" aria-label="Continuar">→</button>
+      </div>
+    </section>
+
+    <!-- Marcar -->
+    <section id="vistaMarcar" class="marcar oculto">
+      <div class="tarjeta">
+        <h1 id="saludo">Hola</h1>
+        <div id="estado" class="estado"></div>
+        <button id="btnIngreso" class="grande verde">Ingresé</button>
+        <button id="btnSalida" class="grande naranja">Me fui</button>
+        <button id="btnTerminar" class="link">Terminar</button>
+        <div class="cuenta"><div id="barra"></div></div>
+      </div>
+      <div class="tarjeta lado">
+        <h2 id="mesTitulo">Este mes</h2>
+        <div class="total"><span id="horasMes">0</span> <small>horas</small></div>
+        <div id="diasMes" class="gris"></div>
+        <h2>Hoy</h2>
+        <ul id="tramos"></ul>
+      </div>
+    </section>
+
+    <!-- Conexión (una sola vez por computadora) -->
+    <section id="vistaConexion" class="tarjeta oculto">
+      <h1>Conectar con la planilla</h1>
+      <p class="gris">Pegá la dirección de la app de asistencia (Implementar → Gestionar implementaciones → URL que termina en <b>/exec</b>). Queda guardada solo en esta computadora.</p>
+      <input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+      <button id="btnGuardarUrl" class="grande violeta">Guardar</button>
+      <button id="btnCancelarUrl" class="link">Volver</button>
+    </section>
+
+    <div id="msg" class="msg" role="status"></div>
+  </main>
+
+  <footer><button id="btnConexion" class="link chico">Conexión</button></footer>
+
+  <script src="app.js?v=1"></script>
+</body>
+</html>
