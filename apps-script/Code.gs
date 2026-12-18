@@ -174,9 +174,36 @@ function onOpen() {
 /* ---------- App web ---------- */
 
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Asistencia')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  // Se marca solo desde la app instalable (que manda la clave del local); esta página ya no permite marcar.
+  return HtmlService.createHtmlOutput('<p style="font-family:sans-serif;font-size:18px;padding:24px">' +
+    'Para marcar usá la app de asistencia en la computadora del local.</p>').setTitle('Asistencia');
+}
+
+/**
+ * CLAVE DEL LOCAL: ejecutá esta función una vez desde el editor. Crea una clave nueva y la muestra
+ * en el registro de ejecución. Pegala en la app de la PC del local (botón "Conexión").
+ * Desde ese momento solo se puede marcar desde las computadoras que tengan esa clave.
+ * Si la volvés a ejecutar, la clave anterior deja de servir.
+ */
+function crearClaveLocal() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let clave = '';
+  for (let i = 0; i < 8; i++) clave += letras.charAt(Math.floor(Math.random() * letras.length));
+  PropertiesService.getScriptProperties().setProperty('CLAVE_LOCAL', clave);
+  Logger.log('Clave del local: ' + clave + '  (pegala en la app de la PC del local, botón "Conexión")');
+}
+
+/** Saca la clave: se vuelve a poder marcar desde cualquier computadora con la app. */
+function quitarClaveLocal() {
+  PropertiesService.getScriptProperties().deleteProperty('CLAVE_LOCAL');
+  Logger.log('Clave del local quitada.');
+}
+
+function validarClave_(clave) {
+  const esperada = PropertiesService.getScriptProperties().getProperty('CLAVE_LOCAL');
+  if (esperada && String(clave || '').trim().toUpperCase() !== esperada) {
+    throw new Error('Esta computadora no está habilitada para marcar. Avisale al encargado.');
+  }
 }
 
 /**
@@ -189,6 +216,7 @@ function doPost(e) {
   let out;
   try {
     const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    validarClave_(d.clave);
     if (d.accion === 'identificar') out = { ok: true, data: identificar(d.pin) };
     else if (d.accion === 'marcar') out = { ok: true, data: marcar(d.pin, d.tipo) };
     else throw new Error('Acción inválida.');

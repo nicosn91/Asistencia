@@ -23,7 +23,7 @@
     return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita la verificación previa de CORS
-      body: JSON.stringify(Object.assign({ accion: accion }, extra))
+      body: JSON.stringify(Object.assign({ accion: accion, clave: leer('asistenciaClave') }, extra))
     }).then(function (r) { return r.json(); }, function () {
       throw new Error('Sin conexión. Revisá internet y probá de nuevo.');
     }).then(function (d) {
@@ -136,6 +136,7 @@
   function abrirConexion() {
     clearTimeout(timerSalir); pinActual = null;
     $('url').value = leer('asistenciaUrl');
+    $('clave').value = leer('asistenciaClave');
     mensaje(''); ver('vistaConexion');
   }
   $('btnConexion').addEventListener('click', abrirConexion);
@@ -146,6 +147,7 @@
       return mensaje('La dirección tiene que empezar con https://script.google.com/macros/s/ y terminar en /exec', 'err');
     }
     guardar('asistenciaUrl', u);
+    guardar('asistenciaClave', $('clave').value.trim());
     ver('vistaPin'); mensaje('Conectada. Ya se puede marcar.', 'ok');
   });
 
