@@ -195,7 +195,7 @@ function marcar(pin, tipo) {
       sh.getRange(r, 3, 1, 2).setNumberFormat('HH:mm');
       sh.getRange(r, 5).setNumberFormat('[h]:mm');
       if (tarde) sh.getRange(r, 6).setBackground('#ffe3c2');
-      mensaje = 'Ingreso registrado a las ' + hora + (tarde ? ' (' + tarde + ' min tarde)' : '');
+      mensaje = 'Ingreso registrado a las ' + hora; // la llegada tarde solo queda en la planilla
     } else if (tipo === 'salida') {
       if (!fila) throw new Error('No tenés un ingreso abierto. Tocá "Ingresé" primero.');
       const ingreso = sh.getRange(fila, 3).getValue();
