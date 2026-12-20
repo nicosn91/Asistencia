@@ -2,7 +2,6 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var SEGUNDOS_PANTALLA = 15; // vuelve sola al PIN para que el próximo no use la sesión del anterior
-  var MINUTOS_PARTE = 5; // si nadie toca nada en el parte, vuelve sola al PIN
   var ultimaInfo = null;
   var pinActual = null, timerSalir = null, ocupadoAhora = false;
 
@@ -44,7 +43,7 @@
 
   // ---------- vistas ----------
   function ver(id) {
-    ['vistaPin', 'vistaMarcar', 'vistaConexion', 'vistaParte', 'vistaLeer'].forEach(function (v) { $(v).classList.toggle('oculto', v !== id); });
+    ['vistaPin', 'vistaMarcar', 'vistaConexion'].forEach(function (v) { $(v).classList.toggle('oculto', v !== id); });
   }
 
   // ---------- PIN ----------
@@ -79,10 +78,7 @@
     ocupadoAhora = true; mensaje('Verificando…');
     api('identificar', { pin: pin }).then(function (r) {
       pinActual = pin; limpiarPin(); mensaje('');
-      var p = r.ultimoParte;
-      // Si hay un parte sin leer de otro compañero, se muestra primero en grande
-      if (!r.adentro && p && !p.leido && p.entrega !== r.nombre) { ultimaInfo = r; abrirLeer(p, r); }
-      else mostrar(r);
+      mostrar(r);
     }).catch(function (e) {
       ocupadoAhora = false; limpiarPin(); mensaje(e.message, 'err');
     });
@@ -92,8 +88,6 @@
   // ---------- marcar ----------
   function mostrar(r) {
     ver('vistaMarcar');
-    if (r.companeros) ultimaInfo = r;
-    pintarUltimoParte(r.adentro ? null : (ultimaInfo && ultimaInfo.ultimoParte));
     $('saludo').textContent = 'Hola, ' + r.nombre;
     $('estado').textContent = r.adentro ? 'Estás trabajando desde las ' + r.desde : 'No estás marcado como adentro';
     $('estado').classList.toggle('adentro', !!r.adentro);
@@ -113,7 +107,6 @@
   function marcar(tipo) {
     ocupado(true); mensaje('Registrando…'); clearTimeout(timerSalir);
     api('marcar', { pin: pinActual, tipo: tipo }).then(function (r) {
-      if (tipo === 'salida') { abrirParte(); mensaje('✓ ' + r.mensaje, 'ok'); return; }
       mostrar(r); mensaje('✓ ' + r.mensaje, 'ok');
     }).catch(function (e) {
       ocupado(false); mensaje(e.message, 'err'); programarSalida();
@@ -137,78 +130,6 @@
     ver('vistaPin'); limpiarPin();
     setTimeout(function () { if (!$('msg').classList.contains('err')) mensaje(''); }, 2500);
   }
-
-  // ---------- último parte (se muestra al llegar) ----------
-  function llenarParte(p, quien, dl, conCaja) {
-    quien.textContent = 'De ' + (p.entrega || '—') + (p.recibe ? ' para ' + p.recibe : '') + ' · ' + p.fecha + ' · ' + p.turno;
-    dl.innerHTML = '';
-    var filas = [['Qué quedó pendiente', p.pendiente], ['Impresiones en marcha', p.impresiones], ['Faltantes y novedades', p.novedades], ['Qué se hizo', p.hizo]];
-    if (conCaja) filas.push(['Caja y ventas', p.caja]);
-    filas.forEach(function (x) {
-        if (!x[1]) return;
-        var dt = document.createElement('dt'); dt.textContent = x[0];
-        var dd = document.createElement('dd'); dd.textContent = x[1];
-        dl.appendChild(dt); dl.appendChild(dd);
-      });
-  }
-  function pintarUltimoParte(p) {
-    var box = $('ultimoParte');
-    if (!p) { box.classList.add('oculto'); return; }
-    llenarParte(p, $('ultimoQuien'), $('ultimoDatos'), true);
-    box.classList.remove('oculto');
-  }
-
-  // ---------- al llegar: leer el último parte ----------
-  var parteALeer = null, infoAlLeer = null;
-  function abrirLeer(p, r) {
-    clearTimeout(timerSalir);
-    parteALeer = p; infoAlLeer = r;
-    llenarParte(p, $('leerQuien'), $('leerDatos'), true);
-    ver('vistaLeer');
-    timerSalir = setTimeout(salir, MINUTOS_PARTE * 60000);
-  }
-  $('btnLeido').addEventListener('click', function () {
-    if (!parteALeer) return salir();
-    $('btnLeido').disabled = true; mensaje('Guardando…');
-    api('leido', { pin: pinActual, fila: parteALeer.fila }).then(function (r) {
-      $('btnLeido').disabled = false; parteALeer = null; mensaje('');
-      if (infoAlLeer) { infoAlLeer.ultimoParte.leido = true; mostrar(infoAlLeer); } else salir();
-    }).catch(function (e) {
-      $('btnLeido').disabled = false; mensaje(e.message, 'err');
-    });
-  });
-
-  // ---------- parte de turno ----------
-  var campos = ['pHizo', 'pPendiente', 'pImpresiones', 'pCaja', 'pNovedades'];
-  function abrirParte() {
-    clearTimeout(timerSalir);
-    var sel = $('pRecibe'); sel.innerHTML = '';
-    var opciones = ['(nadie / cierre)'].concat((ultimaInfo && ultimaInfo.companeros) || [], ['Nicolás']);
-    opciones.forEach(function (n, i) {
-      if (opciones.indexOf(n) !== i) return;
-      var o = document.createElement('option'); o.textContent = n; o.value = i === 0 ? '' : n; sel.appendChild(o);
-    });
-    campos.forEach(function (id) { $(id).value = ''; });
-    ocupado(false); ver('vistaParte'); $('pHizo').focus();
-    esperarParte();
-  }
-  function esperarParte() {
-    clearTimeout(timerSalir);
-    timerSalir = setTimeout(salir, MINUTOS_PARTE * 60000);
-  }
-  $('vistaParte').addEventListener('input', esperarParte);
-  $('btnOmitirParte').addEventListener('click', function () { mensaje(''); salir(); });
-  $('btnEnviarParte').addEventListener('click', function () {
-    var datos = { recibe: $('pRecibe').value };
-    ['hizo', 'pendiente', 'impresiones', 'caja', 'novedades'].forEach(function (k, i) { datos[k] = $(campos[i]).value; });
-    if (!datos.hizo.trim() && !datos.pendiente.trim()) return mensaje('Completá al menos qué hiciste o qué quedó pendiente.', 'err');
-    $('btnEnviarParte').disabled = true; mensaje('Guardando…');
-    api('parte', { pin: pinActual, datos: datos }).then(function (r) {
-      $('btnEnviarParte').disabled = false; mensaje('✓ ' + r.mensaje, 'ok'); salir();
-    }).catch(function (e) {
-      $('btnEnviarParte').disabled = false; mensaje(e.message, 'err'); esperarParte();
-    });
-  });
 
   $('btnIngreso').addEventListener('click', function () { marcar('ingreso'); });
   $('btnSalida').addEventListener('click', function () { marcar('salida'); });

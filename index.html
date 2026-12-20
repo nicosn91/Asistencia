@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#1B1B3A">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <header>
@@ -57,40 +57,7 @@
         <div id="diasMes" class="gris"></div>
         <h2>Hoy</h2>
         <ul id="tramos"></ul>
-        <div id="ultimoParte" class="ultimo oculto">
-          <h2>Último parte de turno</h2>
-          <div id="ultimoQuien" class="gris"></div>
-          <dl id="ultimoDatos"></dl>
-        </div>
       </div>
-    </section>
-
-    <!-- Al tocar "Ingresé": leer el último parte -->
-    <section id="vistaLeer" class="tarjeta parte oculto">
-      <h1>Antes de arrancar, leé el parte del turno anterior</h1>
-      <div id="leerQuien" class="gris"></div>
-      <dl id="leerDatos" class="leer"></dl>
-      <button id="btnLeido" class="grande verde">Listo, lo leí</button>
-    </section>
-
-    <!-- Parte de turno (se abre solo al tocar "Me fui") -->
-    <section id="vistaParte" class="tarjeta parte oculto">
-      <h1>Parte de turno</h1>
-      <p class="gris">Contale al que sigue cómo quedó todo. Con completar lo que hiciste o lo pendiente alcanza.</p>
-      <label for="pRecibe">¿Quién recibe el turno?</label>
-      <select id="pRecibe"></select>
-      <label for="pHizo">Qué se hizo</label>
-      <textarea id="pHizo" rows="3" placeholder="Ej.: atendí 6 clientes, repuse el estante de renos"></textarea>
-      <label for="pPendiente">Qué quedó pendiente</label>
-      <textarea id="pPendiente" rows="3" placeholder="Ej.: llamar a Laura por el presupuesto"></textarea>
-      <label for="pImpresiones">Impresiones en marcha</label>
-      <textarea id="pImpresiones" rows="2" placeholder="Ej.: A1 Combo #1, cartel de Juan, termina 21 h"></textarea>
-      <label for="pCaja">Caja y ventas</label>
-      <input id="pCaja" type="text" placeholder="Ej.: efectivo $25.000, transferencias $40.000">
-      <label for="pNovedades">Faltantes y novedades</label>
-      <textarea id="pNovedades" rows="2" placeholder="Ej.: queda poco PLA negro"></textarea>
-      <button id="btnEnviarParte" class="grande violeta">Enviar parte</button>
-      <button id="btnOmitirParte" class="link">Ahora no</button>
     </section>
 
     <!-- Conexión (una sola vez por computadora) -->
@@ -109,6 +76,6 @@
 
   <footer><button id="btnConexion" class="link chico">Conexión</button></footer>
 
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
